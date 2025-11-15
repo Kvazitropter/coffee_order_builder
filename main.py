@@ -26,6 +26,17 @@ class CoffeeOrder:
 
 
 class CoffeeOrderBuilder:
+    '''
+    Строитель заказа кофе с валидацией и расчетом цены.
+    
+    Правила:
+    - Обязательные поля: base и size
+    - Допустимые значения base: ['espresso', 'americano', 'latte', 'cappuccino']
+    - Допустимые значения size: ['small', 'medium', 'large']
+    - Допустимые значения milk: ['none', 'whole', 'skim', 'oat', 'soy']
+    - Максимум 4 сиропа, дубликаты игнорируются
+    - Сахар: 0-5
+    '''
     BASE_PRICE = {
         'espresso': 200,
         'americano': 250,
@@ -53,6 +64,7 @@ class CoffeeOrderBuilder:
     ICE_PRICE = 0.2
 
     def __init__(self) -> None:
+        '''Инициализация состояния строителя.'''
         self._base: str = ''
         self._size: str = ''
         self._milk: str = 'none'
@@ -63,18 +75,40 @@ class CoffeeOrderBuilder:
         self._description: str = ''
     
     def set_base(self, base: str) -> 'CoffeeOrderBuilder':
+        '''Устанавливает тип кофе.
+        
+        Принимает строку.
+        '''
+        if base not in self.BASE_PRICE:
+            raise ValueError(f'Invalid type of base')
         self._base = base
         return self
     
     def set_size(self, size: str) -> 'CoffeeOrderBuilder':
+        '''Устанавливает размер кофе.
+        
+        Принимает строку.
+        '''
+        if size not in self.SIZE_MULT:
+            raise ValueError(f'Invalid type of size')
         self._size = size
         return self
 
     def set_milk(self, milk: str) -> 'CoffeeOrderBuilder':
+        '''Устанавливает тип молока.
+        
+        Принимает строку.
+        '''
+        if milk not in self.MILK_PRICE:
+            raise ValueError(f'Invalid type of milk')
         self._milk = milk
         return self
     
     def add_syrup(self, name: str) -> 'CoffeeOrderBuilder':
+        '''Добавляет сироп.
+        
+        Принимает строку.
+        '''
         self._syrups.add(name)
         if len(self._syrups) > self.MAX_SYRUPS:
             self._syrups.remove(name)
@@ -82,6 +116,10 @@ class CoffeeOrderBuilder:
         return self
     
     def set_sugar(self, teaspoons: int) -> 'CoffeeOrderBuilder':
+        '''Устанавливает количество сахара.
+        
+        Принимает целое число.
+        '''
         if teaspoons < self.SUGAR_LIMITS['min']:
             raise ValueError('The amount of sugar cannot be less than 0')
         if teaspoons > self.SUGAR_LIMITS['max']:
@@ -90,10 +128,15 @@ class CoffeeOrderBuilder:
         return self
 
     def set_iced(self, iced: bool = True) -> 'CoffeeOrderBuilder':
+        '''Устанавливает нужен ли лед.
+        
+        Принимает булево значение.
+        '''
         self._iced = iced
         return self
     
     def clear_extras(self) -> 'CoffeeOrderBuilder':
+        '''Сбрасывает все добавки (молоко, сиропы, сахар, лед).'''
         self._syrups.clear()
         return self \
             .set_milk('none') \
@@ -101,6 +144,7 @@ class CoffeeOrderBuilder:
             .set_iced(False)
     
     def build(self) -> 'CoffeeOrder':
+        '''Создает объект заказа кофе.'''
         if not self._base:
             raise ValueError('Missing base')
         if not self._size:
@@ -119,6 +163,7 @@ class CoffeeOrderBuilder:
         )
 
     def _count_total_price(self) -> float:
+        '''Считает цену заказа.'''
         base_price = self.BASE_PRICE[self._base]
         size_mult = self.SIZE_MULT[self._size]
         milk_fee = self.MILK_PRICE[self._milk]
@@ -128,6 +173,7 @@ class CoffeeOrderBuilder:
         return price
     
     def _make_description(self) -> str:
+        '''Создает описание заказа.'''
         parts = []
         
         if self._base:
@@ -212,14 +258,32 @@ def test_limits():
     except ValueError as e:
         assert str(e) == 'Missing base'
         errors.append(str(e))
+        
+    try:
+        builder.set_base('matcha')
+    except ValueError as e:
+        assert str(e) == 'Invalid type of base'
+        errors.append(str(e))
 
     try:
         builder.set_base('cappuccino').build()
     except ValueError as e:
         assert str(e) == 'Missing size'
         errors.append(str(e))
+    
+    try:
+        builder.set_size('any')
+    except ValueError as e:
+        assert str(e) == 'Invalid type of size'
+        errors.append(str(e))
 
     builder.set_size('large')
+
+    try:
+        builder.set_milk('almond')
+    except ValueError as e:
+        assert str(e) == 'Invalid type of milk'
+        errors.append(str(e))
 
     try:
         builder.set_sugar(-1)
@@ -243,9 +307,12 @@ def test_limits():
         builder.add_syrup('s1').build()
     except ValueError:
         raise Exception('Syrup duplicate should not increase number of syrups or the price')
-    
+
     assert 'Missing base' in errors
+    assert 'Invalid type of base' in errors
     assert 'Missing size' in errors
+    assert 'Invalid type of size' in errors
+    assert 'Invalid type of milk' in errors
     assert 'The amount of sugar cannot be less than 0' in errors
     assert 'The amount of sugar is above limit' in errors
     assert 'Maximum amount of syrups' in errors
